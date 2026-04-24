@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VSENIKIZANYATI</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --w:#ffffff;--y:#FFD60A;--c:#00F5E4;--p:#FF2079;--dark:#04020C;
+  --font-display:'Bebas Neue',sans-serif;
+  --font-body:'Rajdhani',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+html,body{width:100%;height:100%;background:var(--dark);overflow-x:hidden;cursor:none}
+
+/* CURSOR */
+#cur{position:fixed;pointer-events:none;z-index:9999;mix-blend-mode:difference}
+#cur-blob{
+  width:28px;height:28px;background:white;border-radius:50%;
+  position:fixed;transform:translate(-50%,-50%);
+  transition:width .3s,height .3s,border-radius .3s;
+}
+#cur-dot{
+  width:4px;height:4px;background:white;border-radius:50%;
+  position:fixed;transform:translate(-50%,-50%);
+}
+body.hovering #cur-blob{width:60px;height:60px;border-radius:8px}
+
+/* CANVAS LAYERS */
+#canvas-bg,#canvas-bloom,#canvas-particles{
+  position:fixed;inset:0;width:100%;height:100%;
+}
+#canvas-bg{z-index:1}
+#canvas-particles{z-index:2;pointer-events:none}
+#canvas-bloom{z-index:3;pointer-events:none;mix-blend-mode:screen;opacity:.85}
+
+/* NOISE */
+.noise{
+  position:fixed;inset:0;z-index:4;pointer-events:none;opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:noiseAnim .4s steps(3) infinite;
+}
+@keyframes noiseAnim{
+  0%{transform:translate(0,0) scale(1.05)}
+  33%{transform:translate(-1%,.5%) scale(1.05)}
+  66%{transform:translate(.5%,-1%) scale(1.05)}
+}
+
+/* SCAN */
+.scan{
+  position:fixed;inset:0;z-index:5;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px);
+}
+
+/* VIGNETTE */
+.vig{
+  position:fixed;inset:0;z-index:6;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(4,2,12,.85) 100%);
+}
+
+/* MAIN */
+.page{position:relative;z-index:10;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── HEADER ── */
+nav{
+  padding:32px 64px;display:flex;justify-content:space-between;align-items:center;
+  opacity:0;animation:riseUp .8s .1s forwards;
+}
+.nav-logo{
+  font-family:var(--font-display);font-size:22px;letter-spacing:.2em;
+  color:var(--y);text-shadow:0 0 20px rgba(255,214,10,.4),0 0 60px rgba(255,214,10,.1);
+  position:relative;
+}
+.nav-logo::after{
+  content:'';position:absolute;bottom:-4px;left:0;width:0;height:1px;
+  background:var(--y);box-shadow:0 0 8px var(--y);
+  animation:lineGrow 1s 1s forwards;
+}
+@keyframes lineGrow{to{width:100%}}
+.nav-right{display:flex;gap:32px;align-items:center}
+.nav-tag{
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.25em;
+  color:rgba(255,255,255,.2);text-transform:uppercase;
+}
+.nav-tag b{color:var(--c)}
+.nav-status{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;color:var(--c);
+}
+.nav-status::before{
+  content:'';width:6px;height:6px;background:var(--c);border-radius:50%;
+  box-shadow:0 0 8px var(--c);animation:statusPulse 2s infinite;
+}
+@keyframes statusPulse{0%,100%{box-shadow:0 0 6px var(--c)}50%{box-shadow:0 0 16px var(--c),0 0 32px rgba(0,245,228,.3)}}
+
+/* ── HERO ── */
+.hero{
+  flex:1;padding:20px 64px 40px;
+  display:grid;grid-template-columns:1fr .42fr;gap:48px;align-items:center;
+}
+.hero-left{display:flex;flex-direction:column;gap:0}
+
+.eyebrow{
+  display:flex;align-items:center;gap:14px;margin-bottom:20px;
+  opacity:0;animation:riseUp .7s .3s forwards;
+}
+.eyebrow-dash{width:36px;height:1px;background:var(--p);box-shadow:0 0 8px var(--p)}
+.eyebrow-txt{
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.4em;
+  color:var(--p);text-transform:uppercase;
+}
+
+.hero-name{
+  font-family:var(--font-display);
+  font-size:clamp(64px,10vw,148px);
+  line-height:.88;letter-spacing:.01em;color:#fff;
+  opacity:0;animation:riseUp .9s .4s forwards;
+  position:relative;
+}
+.hero-name .line1{display:block;color:#fff}
+.hero-name .line2{
+  display:block;
+  color:transparent;
+  -webkit-text-stroke:1px rgba(255,214,10,.6);
+  text-shadow:none;
+  position:relative;
+}
+.hero-name .line2::before{
+  content:attr(data-t);position:absolute;inset:0;
+  color:var(--y);
+  clip-path:polygon(0 0,0 0,0 100%,0 100%);
+  animation:revealY 1.2s 1.2s cubic-bezier(.77,0,.18,1) forwards;
+  -webkit-text-stroke:0;text-shadow:0 0 40px rgba(255,214,10,.5),0 0 80px rgba(255,214,10,.2);
+}
+@keyframes revealY{to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+
+.hero-name .glitch-layer{
+  position:absolute;inset:0;font-family:var(--font-display);
+  font-size:clamp(64px,10vw,148px);line-height:.88;
+  color:var(--c);opacity:0;pointer-events:none;
+  animation:glitchFloat 6s 2s infinite;
+}
+@keyframes glitchFloat{
+  0%,89%,100%{opacity:0;transform:translate(0,0)}
+  90%{opacity:.3;transform:translate(-4px,-2px);clip-path:polygon(0 20%,100% 20%,100% 35%,0 35%)}
+  92%{opacity:.2;transform:translate(4px,1px);clip-path:polygon(0 60%,100% 60%,100% 78%,0 78%)}
+  94%{opacity:0}
+}
+
+.hero-bio{
+  margin-top:36px;max-width:480px;
+  font-family:var(--font-body);font-size:clamp(15px,1.5vw,18px);
+  font-weight:300;line-height:1.9;color:rgba(255,255,255,.4);
+  letter-spacing:.04em;
+  opacity:0;animation:riseUp .7s .7s forwards;
+}
+.hero-bio strong{color:var(--c);font-weight:600}
+
+.hero-cta{
+  margin-top:40px;display:flex;gap:16px;flex-wrap:wrap;
+  opacity:0;animation:riseUp .7s .9s forwards;
+}
+.btn{
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.25em;
+  text-transform:uppercase;text-decoration:none;
+  padding:14px 32px;border:1px solid;
+  transition:all .35s;position:relative;overflow:hidden;
+  display:inline-block;
+}
+.btn::before{
+  content:'';position:absolute;inset:0;
+  transform:scaleX(0);transform-origin:left;transition:transform .35s ease;z-index:-1;
+}
+.btn-primary{color:#000;background:var(--y);border-color:var(--y);box-shadow:0 0 24px rgba(255,214,10,.3)}
+.btn-primary:hover{box-shadow:0 0 40px rgba(255,214,10,.6),0 0 80px rgba(255,214,10,.2);transform:translateY(-2px)}
+.btn-ghost{color:rgba(255,255,255,.6);border-color:rgba(255,255,255,.15)}
+.btn-ghost::before{background:rgba(255,255,255,.05)}
+.btn-ghost:hover{color:#fff;border-color:rgba(255,255,255,.4)}
+.btn-ghost:hover::before{transform:scaleX(1)}
+
+/* RIGHT SIDE PANEL */
+.hero-right{
+  display:flex;flex-direction:column;gap:2px;
+  opacity:0;animation:riseUp .8s .6s forwards;
+}
+
+.info-block{
+  background:rgba(255,255,255,.02);
+  border:1px solid rgba(255,255,255,.05);
+  padding:24px 26px;
+  position:relative;overflow:hidden;
+  transition:all .4s;
+  backdrop-filter:blur(12px);
+}
+.info-block::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--y),transparent);
+  opacity:0;transition:opacity .4s;
+}
+.info-block:hover{background:rgba(255,214,10,.025);border-color:rgba(255,214,10,.12)}
+.info-block:hover::after{opacity:1}
+.ib-label{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.35em;
+  color:rgba(255,255,255,.2);text-transform:uppercase;margin-bottom:14px;
+}
+.ib-title{
+  font-family:var(--font-display);font-size:28px;letter-spacing:.05em;color:#fff;
+  margin-bottom:10px;
+}
+
+/* SKILLS */
+.sk-wrap{display:flex;flex-wrap:wrap;gap:6px}
+.sk{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;
+  padding:5px 12px;border:1px solid rgba(0,245,228,.2);
+  color:var(--c);text-transform:uppercase;
+  transition:all .25s;position:relative;overflow:hidden;cursor:default;
+}
+.sk::before{
+  content:'';position:absolute;inset:0;background:var(--c);
+  transform:scaleY(0);transform-origin:bottom;transition:transform .25s;z-index:-1;
+}
+.sk:hover{color:#000;border-color:var(--c)}
+.sk:hover::before{transform:scaleY(1)}
+
+/* STAT ROW */
+.stat-row{display:flex;gap:0}
+.stat-item{
+  flex:1;padding:20px 24px;
+  border-right:1px solid rgba(255,255,255,.05);
+  position:relative;
+}
+.stat-item:last-child{border-right:none}
+.stat-n{
+  font-family:var(--font-display);font-size:48px;color:var(--y);
+  line-height:1;text-shadow:0 0 30px rgba(255,214,10,.35);
+}
+.stat-l{
+  font-family:var(--font-mono);font-size:8px;letter-spacing:.3em;
+  color:rgba(255,255,255,.2);text-transform:uppercase;margin-top:6px;
+}
+
+/* ── DIVIDER ── */
+.section-divider{
+  margin:0 64px;height:1px;
+  background:linear-gradient(90deg,rgba(255,214,10,.3),rgba(0,245,228,.3),transparent);
+  opacity:0;animation:fadeIn 1s 1.1s forwards;
+}
+
+/* ── CONTACT STRIP ── */
+.contact-strip{
+  padding:0 64px 40px;display:flex;gap:2px;
+  opacity:0;animation:riseUp .8s 1.2s forwards;
+}
+.ct{
+  flex:1;background:rgba(255,255,255,.015);
+  border:1px solid rgba(255,255,255,.05);
+  padding:22px 28px;display:flex;align-items:center;gap:18px;
+  text-decoration:none;color:inherit;transition:all .4s;
+  position:relative;overflow:hidden;backdrop-filter:blur(8px);
+}
+.ct::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,214,10,.04),rgba(0,245,228,.04));
+  opacity:0;transition:opacity .4s;
+}
+.ct:hover{border-color:rgba(255,214,10,.2);transform:translateY(-3px)}
+.ct:hover::before{opacity:1}
+.ct-icon{
+  width:42px;height:42px;border:1px solid rgba(255,214,10,.25);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:all .4s;
+}
+.ct:hover .ct-icon{border-color:var(--y);box-shadow:0 0 16px rgba(255,214,10,.2)}
+.ct-info small{
+  display:block;font-family:var(--font-mono);font-size:9px;
+  letter-spacing:.3em;color:rgba(255,255,255,.2);text-transform:uppercase;margin-bottom:5px;
+}
+.ct-info strong{
+  font-family:var(--font-body);font-size:15px;font-weight:500;
+  color:rgba(255,255,255,.7);letter-spacing:.04em;
+}
+
+/* ARROW ON HOVER */
+.ct-arrow{
+  margin-left:auto;font-family:var(--font-mono);font-size:18px;
+  color:var(--y);opacity:0;transform:translateX(-8px);transition:all .3s;
+}
+.ct:hover .ct-arrow{opacity:1;transform:translateX(0)}
+
+/* ── FOOTER ── */
+footer{
+  padding:16px 64px 24px;
+  border-top:1px solid rgba(255,255,255,.04);
+  display:flex;justify-content:space-between;align-items:center;
+  opacity:0;animation:fadeIn 1s 1.5s forwards;
+}
+.f-copy{font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;color:rgba(255,255,255,.12)}
+.f-ver{font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;color:rgba(255,214,10,.3)}
+
+/* ANIMATIONS */
+@keyframes riseUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ── LANG SECTION ── */
+.lang-section{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:2px;
+  margin:40px 64px 0;background:rgba(255,214,10,.06);border:1px solid rgba(255,214,10,.06);
+  opacity:0;animation:riseUp .9s 1.05s forwards;
+}
+.lang-card{
+  background:var(--dark);padding:28px 26px 24px;
+  position:relative;overflow:hidden;transition:background .4s;
+  cursor:default;
+}
+.lang-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--clr,#FFD60A);opacity:.5;transition:opacity .3s;
+}
+.lang-card:hover{background:rgba(255,255,255,.02)}
+.lang-card:hover::before{opacity:1;box-shadow:0 0 12px var(--clr,#FFD60A)}
+.lc-top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.lc-num{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.25em;
+  color:rgba(255,255,255,.18);flex-shrink:0;
+}
+.lc-bar{
+  flex:1;height:2px;background:rgba(255,255,255,.06);overflow:hidden;
+}
+.lc-fill{
+  height:100%;background:var(--clr,#FFD60A);
+  box-shadow:0 0 6px var(--clr,#FFD60A);
+  width:0;
+}
+@keyframes barIn{to{width:var(--w,80%)}}
+.lc-pct{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;
+  color:rgba(255,255,255,.25);flex-shrink:0;
+}
+.lc-name{
+  font-family:var(--font-display);font-size:32px;letter-spacing:.04em;
+  color:#fff;margin-bottom:12px;line-height:1;
+}
+.lc-desc{
+  font-family:var(--font-body);font-size:12px;font-weight:300;
+  color:rgba(255,255,255,.35);line-height:1.75;letter-spacing:.03em;margin-bottom:16px;
+}
+.lc-tags{display:flex;flex-wrap:wrap;gap:5px}
+.lc-tags span{
+  font-family:var(--font-mono);font-size:8px;letter-spacing:.2em;
+  padding:3px 8px;border:1px solid rgba(255,255,255,.08);
+  color:rgba(255,255,255,.25);text-transform:uppercase;
+  transition:all .25s;
+}
+.lang-card:hover .lc-tags span{border-color:rgba(255,255,255,.15);color:rgba(255,255,255,.45)}
+@media(max-width:900px){
+  .lang-section{grid-template-columns:1fr 1fr;margin:32px 28px 0}
+}
+
+/* TILT CARDS */
+.tilt-card{transform-style:preserve-3d;transition:transform .1s ease}
+
+/* ── GITHUB STATS ── */
+.gh-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:2px;
+  margin:2px 64px 0;background:rgba(255,214,10,.06);
+  border:1px solid rgba(255,214,10,.06);border-top:none;
+  opacity:0;animation:riseUp .9s 1.08s forwards;
+}
+.gh-stat{
+  background:var(--dark);padding:22px 26px;
+  position:relative;overflow:hidden;transition:background .3s;
+}
+.gh-stat::before{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,var(--y),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.gh-stat:hover{background:rgba(255,214,10,.02)}
+.gh-stat:hover::before{opacity:1}
+.gh-stat-val{
+  font-family:var(--font-display);font-size:40px;color:var(--y);
+  line-height:1;text-shadow:0 0 20px rgba(255,214,10,.3);
+  min-height:40px;
+}
+.gh-stat-val.cyan{color:var(--c);text-shadow:0 0 20px rgba(0,245,228,.3)}
+.gh-stat-val.pink{color:var(--p);text-shadow:0 0 20px rgba(255,32,121,.3)}
+.gh-stat-label{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.3em;
+  color:rgba(255,255,255,.2);text-transform:uppercase;margin-top:7px;
+}
+.gh-stat-sub{
+  font-family:var(--font-mono);font-size:8px;letter-spacing:.15em;
+  color:rgba(255,255,255,.12);margin-top:3px;
+}
+.gh-loading{
+  display:inline-block;width:24px;height:3px;background:rgba(255,255,255,.1);
+  position:relative;overflow:hidden;vertical-align:middle;
+}
+.gh-loading::after{
+  content:'';position:absolute;inset:0;
+  background:var(--y);animation:loadSlide 1s ease infinite;
+}
+@keyframes loadSlide{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}
+
+/* ── TERMINAL ── */
+.terminal-wrap{
+  margin:2px 64px 0;
+  opacity:0;animation:riseUp .9s 1.15s forwards;
+}
+.terminal-trigger{
+  background:var(--dark);border:1px solid rgba(255,214,10,.08);
+  padding:16px 26px;display:flex;align-items:center;gap:14px;
+  cursor:pointer;transition:all .3s;user-select:none;border-bottom:none;
+}
+.terminal-trigger:hover{background:rgba(255,214,10,.025);border-color:rgba(255,214,10,.2)}
+.term-dots{display:flex;gap:6px}
+.term-dot{width:10px;height:10px;border-radius:50%}
+.term-dot.r{background:#ff5f57}.term-dot.y{background:#febc2e}.term-dot.g{background:#28c840}
+.term-title{
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;
+  color:rgba(255,255,255,.25);flex:1;text-align:center;
+}
+.term-hint{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.15em;
+  color:rgba(255,214,10,.4);animation:blinkHint 2s infinite;
+}
+@keyframes blinkHint{0%,100%{opacity:1}50%{opacity:.3}}
+.terminal-body{
+  background:rgba(0,0,0,.6);backdrop-filter:blur(16px);
+  border:1px solid rgba(255,214,10,.08);border-top:none;
+  padding:0;max-height:0;overflow:hidden;
+  transition:max-height .5s cubic-bezier(.22,1,.36,1),padding .4s;
+}
+.terminal-body.open{max-height:520px;padding:20px 26px 24px}
+.term-line{
+  font-family:var(--font-mono);font-size:12px;line-height:1.7;
+  display:flex;gap:10px;align-items:flex-start;
+  opacity:0;transform:translateY(4px);
+  transition:opacity .25s,transform .25s;
+}
+.term-line.visible{opacity:1;transform:translateY(0)}
+.term-prompt{color:var(--y);flex-shrink:0}
+.term-cmd{color:rgba(255,255,255,.8)}
+.term-out{color:rgba(255,255,255,.35);padding-left:20px;white-space:pre-wrap;font-size:11px}
+.term-out .hi-y{color:var(--y)}
+.term-out .hi-c{color:var(--c)}
+.term-out .hi-p{color:var(--p)}
+.term-out .hi-g{color:#28c840}
+.term-input-row{display:flex;gap:10px;align-items:center;margin-top:10px}
+.term-input-prompt{color:var(--y);font-family:var(--font-mono);font-size:12px;flex-shrink:0}
+.term-input-wrap{
+  position:relative;flex:1;display:flex;align-items:center;
+}
+.term-ghost{
+  position:absolute;left:0;top:0;
+  font-family:var(--font-mono);font-size:12px;line-height:1;
+  color:rgba(255,214,10,0);
+  pointer-events:none;white-space:pre;
+}
+.term-ghost .ghost-typed{color:transparent}
+.term-ghost .ghost-hint{color:rgba(255,255,255,.22)}
+.term-input{
+  background:transparent;border:none;outline:none;
+  font-family:var(--font-mono);font-size:12px;
+  color:rgba(255,255,255,.8);width:100%;caret-color:var(--y);
+  position:relative;z-index:1;
+}
+@media(max-width:900px){
+  .gh-strip{grid-template-columns:1fr 1fr;margin:2px 28px 0}
+  .terminal-wrap{margin:2px 28px 0}
+}
+
+/* ── SOUND BUTTON ── */
+.sound-btn{
+  background:transparent;border:1px solid rgba(255,214,10,.2);
+  color:rgba(255,214,10,.5);padding:6px 12px;
+  display:flex;align-items:center;gap:7px;
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.25em;
+  cursor:pointer;transition:all .3s;
+}
+.sound-btn:hover{border-color:var(--y);color:var(--y);box-shadow:0 0 12px rgba(255,214,10,.2)}
+.sound-btn.active{border-color:var(--c);color:var(--c);box-shadow:0 0 12px rgba(0,245,228,.2)}
+.sound-btn.active svg{stroke:var(--c)}
+
+/* ── HACK OVERLAY ── */
+#hack-overlay{
+  position:fixed;inset:0;z-index:9000;
+  pointer-events:none;opacity:0;
+  transition:opacity .15s;
+  background:rgba(0,0,0,.92);
+}
+#hack-overlay.active{opacity:1;pointer-events:all}
+#hack-canvas{position:absolute;inset:0;width:100%;height:100%}
+#hack-text{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;z-index:2;
+}
+.hack-line{
+  font-family:var(--font-mono);font-size:13px;letter-spacing:.15em;
+  color:#00ff41;text-shadow:0 0 8px #00ff41;
+  opacity:0;transform:translateX(-10px);
+  transition:opacity .12s,transform .12s;
+  max-width:600px;text-align:left;width:100%;
+  padding:0 40px;
+}
+.hack-line.show{opacity:1;transform:translateX(0)}
+.hack-line.red{color:#ff2079;text-shadow:0 0 8px #ff2079}
+.hack-line.yellow{color:#FFD60A;text-shadow:0 0 8px #FFD60A}
+
+@media(max-width:900px){
+  nav,footer,.section-divider{padding-left:28px;padding-right:28px}
+  .hero{grid-template-columns:1fr;padding:20px 28px 40px}
+  .hero-right{display:none}
+  .contact-strip{padding:0 28px 40px;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div id="cur"><div id="cur-blob"></div><div id="cur-dot"></div></div>
+<div class="noise"></div>
+<div class="scan"></div>
+<div class="vig"></div>
+
+<canvas id="canvas-bg"></canvas>
+<canvas id="canvas-particles"></canvas>
+<canvas id="canvas-bloom"></canvas>
+
+<div class="page">
+  <nav>
+    <div class="nav-logo">VSENIKIZANYATI</div>
+    <div class="nav-right">
+      <div class="nav-tag">BUILD // <b>2026</b></div>
+      <div class="nav-tag">STACK // <b>4 LANG</b></div>
+      <div class="nav-status">ONLINE</div>
+      <button class="sound-btn" id="sound-btn" title="Ambient sound">
+        <svg id="sound-icon-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <svg id="sound-icon-on"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <span class="sound-label" id="sound-label">SOUND</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- HACK OVERLAY -->
+  <div id="hack-overlay">
+    <canvas id="hack-canvas"></canvas>
+    <div id="hack-text"></div>
+  </div>
+
+  <section class="hero">
+    <div class="hero-left">
+      <div class="eyebrow">
+        <div class="eyebrow-dash"></div>
+        <div class="eyebrow-txt">Software Engineer · Coder · Builder</div>
+      </div>
+      <h1 class="hero-name">
+        <span class="line1">VSENIKI</span>
+        <span class="line2" data-t="ZANYATI">ZANYATI</span>
+        <span class="glitch-layer" aria-hidden="true">VSENIKIZANYATI</span>
+      </h1>
+      <p class="hero-bio">
+        Боты, API, низкоуровневый код.<br>
+        <strong>Python · Node.js · JavaScript · C++</strong><br>
+        Проекты закрытые — GitHub открытый.
+      </p>
+      <div class="hero-cta">
+        <a href="https://github.com/touchik" target="_blank" class="btn btn-primary">GitHub</a>
+        <a href="/cdn-cgi/l/email-protection#d2b4bfa1b5e6e1e6e392b5bfb3bbbefcb1bdbf" class="btn btn-ghost">Contact</a>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="info-block tilt-card">
+        <div class="ib-label">// identity</div>
+        <div class="ib-title">Profile</div>
+        <div style="font-family:var(--font-body);font-size:14px;font-weight:300;color:rgba(255,255,255,.38);line-height:1.85;letter-spacing:.03em">
+          <span style="color:var(--y)">< 18 лет.</span> Самоучка.<br>
+          Пишу боты, автоматизирую процессы,<br>
+          строю API и лезу в системный код.<br>
+          Проекты засекречены —<br>
+          <span style="color:var(--c)">но GitHub открыт.</span>
+        </div>
+      </div>
+      <div class="stat-row info-block" style="padding:0;display:flex">
+        <div class="stat-item"><div class="stat-n">4</div><div class="stat-l">Languages</div></div>
+        <div class="stat-item"><div class="stat-n" style="font-size:36px">< 18</div><div class="stat-l">Age</div></div>
+        <div class="stat-item"><div class="stat-n" style="color:var(--c)">∞</div><div class="stat-l">Drive</div></div>
+      </div>
+      <div class="info-block">
+        <div class="ib-label">// directions</div>
+        <div class="sk-wrap">
+          <div class="sk">Боты</div>
+          <div class="sk">Автоматизация</div>
+          <div class="sk">Web Backend</div>
+          <div class="sk">REST API</div>
+          <div class="sk">Системное</div>
+          <div class="sk">Linux</div>
+          <div class="sk">Git</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- LANG CARDS -->
+  <div class="lang-section">
+    <div class="lang-card" data-color="#FFD60A">
+      <div class="lc-top">
+        <div class="lc-num">01</div>
+        <div class="lc-bar"><div class="lc-fill" style="width:92%;--clr:#FFD60A"></div></div>
+        <div class="lc-pct">92%</div>
+      </div>
+      <div class="lc-name">Python</div>
+      <div class="lc-desc">Основной язык. Телеграм-боты, парсеры, автоматизация задач, скрипты для всего подряд. Asyncio, aiohttp, aiogram, requests — всё в ходу.</div>
+      <div class="lc-tags"><span>asyncio</span><span>aiogram</span><span>requests</span><span>parsing</span></div>
+    </div>
+    <div class="lang-card" data-color="#00F5E4">
+      <div class="lc-top">
+        <div class="lc-num">02</div>
+        <div class="lc-bar"><div class="lc-fill" style="width:80%;--clr:#00F5E4"></div></div>
+        <div class="lc-pct">80%</div>
+      </div>
+      <div class="lc-name">Node.js</div>
+      <div class="lc-desc">Backend API, REST-сервисы, боты на Discord/Telegram. Express, Fastify, работа с базами, webhooks. Быстро и без лишнего шума.</div>
+      <div class="lc-tags"><span>Express</span><span>Fastify</span><span>REST</span><span>Webhooks</span></div>
+    </div>
+    <div class="lang-card" data-color="#FF2079">
+      <div class="lc-top">
+        <div class="lc-num">03</div>
+        <div class="lc-bar"><div class="lc-fill" style="width:75%;--clr:#FF2079"></div></div>
+        <div class="lc-pct">75%</div>
+      </div>
+      <div class="lc-name">JavaScript</div>
+      <div class="lc-desc">Фронтенд, интерактивные интерфейсы, работа с DOM и Canvas. WebGL шейдеры — для тех кто в теме. Ванила и без фреймворков там где не нужны.</div>
+      <div class="lc-tags"><span>DOM</span><span>Canvas</span><span>WebGL</span><span>Fetch API</span></div>
+    </div>
+    <div class="lang-card" data-color="#a78bfa">
+      <div class="lc-top">
+        <div class="lc-num">04</div>
+        <div class="lc-bar"><div class="lc-fill" style="width:60%;--clr:#a78bfa"></div></div>
+        <div class="lc-pct">60%</div>
+      </div>
+      <div class="lc-name">C++</div>
+      <div class="lc-desc">Системный уровень, работа с памятью напрямую, производительный код. Понимание того что происходит под капотом — даёт преимущество везде.</div>
+      <div class="lc-tags"><span>Memory</span><span>Pointers</span><span>STL</span><span>Performance</span></div>
+    </div>
+  </div>
+
+
+  <!-- GITHUB STATS -->
+  <div class="gh-strip">
+    <div class="gh-stat"><div class="gh-stat-val" id="gh-repos"><span class="gh-loading"></span></div><div class="gh-stat-label">Repositories</div><div class="gh-stat-sub">public repos</div></div>
+    <div class="gh-stat"><div class="gh-stat-val cyan" id="gh-commits"><span class="gh-loading"></span></div><div class="gh-stat-label">Contributions</div><div class="gh-stat-sub">past year</div></div>
+    <div class="gh-stat"><div class="gh-stat-val pink" id="gh-stars"><span class="gh-loading"></span></div><div class="gh-stat-label">Stars earned</div><div class="gh-stat-sub">across repos</div></div>
+    <div class="gh-stat"><div class="gh-stat-val" id="gh-followers" style="color:#a78bfa"><span class="gh-loading"></span></div><div class="gh-stat-label">Followers</div><div class="gh-stat-sub">github.com/touchik</div></div>
+  </div>
+
+  <!-- TERMINAL -->
+  <div class="terminal-wrap">
+    <div class="terminal-trigger" id="term-trigger">
+      <div class="term-dots"><div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div></div>
+      <div class="term-title">vsenikizanyati@dev ~ zsh</div>
+      <div class="term-hint">// нажми чтобы открыть</div>
+    </div>
+    <div class="terminal-body" id="term-body">
+      <div id="term-output"></div>
+      <div class="term-input-row">
+        <div class="term-input-prompt">❯</div>
+        <div class="term-input-wrap">
+          <span class="term-ghost" id="term-ghost"></span>
+          <input class="term-input" id="term-input" placeholder="введи команду..." autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="contact-strip">
+    <a href="https://github.com/touchik" target="_blank" class="ct">
+      <div class="ct-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,214,10,.75)" stroke-width="1.5">
+          <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+        </svg>
+      </div>
+      <div class="ct-info"><small>Source Code</small><strong>github.com/touchik</strong></div>
+      <div class="ct-arrow">→</div>
+    </a>
+    <a href="/cdn-cgi/l/email-protection#fe98938d99cacdcacfbe99939f9792d09d9193" class="ct">
+      <div class="ct-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(0,245,228,.75)" stroke-width="1.5">
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
+        </svg>
+      </div>
+      <div class="ct-info"><small>Direct Mail</small><strong><span class="__cf_email__" data-cfemail="9ef8f3edf9aaadaaafdef9f3fff7f2b0fdf1f3">[email&#160;protected]</span></strong></div>
+      <div class="ct-arrow">→</div>
+    </a>
+  </div>
+
+  <footer>
+    <span class="f-copy">© 2026 VSENIKIZANYATI — ALL RIGHTS RESERVED</span>
+    <span class="f-ver">v3.0.0 // ULTRA</span>
+  </footer>
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ═══════════════════════════════════════════════════
+// CURSOR
+// ═══════════════════════════════════════════════════
+const blob=document.getElementById('cur-blob'),dot=document.getElementById('cur-dot');
+let mx=0,my=0,bx=0,by=0;
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX;my=e.clientY;
+  dot.style.left=mx+'px';dot.style.top=my+'px';
+});
+(function cb(){
+  bx+=(mx-bx)*.1;by+=(my-by)*.1;
+  blob.style.left=bx+'px';blob.style.top=by+'px';
+  requestAnimationFrame(cb);
+})();
+document.querySelectorAll('a,.sk,.info-block,.btn').forEach(el=>{
+  el.addEventListener('mouseenter',()=>document.body.classList.add('hovering'));
+  el.addEventListener('mouseleave',()=>document.body.classList.remove('hovering'));
+});
+
+// ═══════════════════════════════════════════════════
+// 3D TILT CARDS
+// ═══════════════════════════════════════════════════
+document.querySelectorAll('.tilt-card').forEach(card=>{
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width-.5;
+    const y=(e.clientY-r.top)/r.height-.5;
+    card.style.transform=`perspective(600px) rotateY(${x*12}deg) rotateX(${-y*10}deg) scale(1.02)`;
+  });
+  card.addEventListener('mouseleave',()=>{card.style.transform='';});
+});
+
+// Lang cards — tilt + color + bar animation
+document.querySelectorAll('.lang-card').forEach(card=>{
+  const clr=card.dataset.color||'#FFD60A';
+  card.style.setProperty('--clr',clr);
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width-.5;
+    const y=(e.clientY-r.top)/r.height-.5;
+    card.style.transform=`perspective(700px) rotateY(${x*8}deg) rotateX(${-y*6}deg)`;
+  });
+  card.addEventListener('mouseleave',()=>{card.style.transform='';});
+});
+// Animate bars via JS (CSS var trick unreliable cross-browser)
+setTimeout(()=>{
+  document.querySelectorAll('.lc-fill').forEach(el=>{
+    const target=el.style.width||'80%';
+    el.style.width='0';
+    el.style.transition='width 1.2s cubic-bezier(.22,1,.36,1)';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.width=target;}));
+  });
+},400);
+
+// ═══════════════════════════════════════════════════
+// WEBGL SETUP HELPERS
+// ═══════════════════════════════════════════════════
+function mkGL(canvas){
+  const gl=canvas.getContext('webgl',{antialias:true,alpha:true})||canvas.getContext('experimental-webgl',{antialias:true,alpha:true});
+  return gl;
+}
+function mkProg(gl,vs,fs){
+  const compile=(type,src)=>{
+    const s=gl.createShader(type);
+    gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){
+      console.error('Shader error:',gl.getShaderInfoLog(s));
+    }
+    return s;
+  };
+  const p=gl.createProgram();
+  gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));
+  gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);
+  return p;
+}
+function fullQuad(gl,prog){
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const a=gl.getAttribLocation(prog,'a_pos');
+  gl.enableVertexAttribArray(a);
+  gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+  return buf;
+}
+
+// ═══════════════════════════════════════════════════
+// CANVAS 1 — MAIN BACKGROUND SHADER
+// ═══════════════════════════════════════════════════
+(function initBG(){
+  const canvas=document.getElementById('canvas-bg');
+  const gl=mkGL(canvas);
+  if(!gl)return;
+
+  function resize(){
+    canvas.width=window.innerWidth;canvas.height=window.innerHeight;
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+  resize();window.addEventListener('resize',resize);
+
+  const vs=`attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0,1);}`;
+  const fs=`
+  precision highp float;
+  uniform float T;
+  uniform vec2 R;
+  uniform vec2 M;
+
+  #define TAU 6.28318530718
+
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float hash1(float p){return fract(sin(p)*43758.5453);}
+
+  float noise(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    vec2 u=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
+               mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);
+  }
+  float fbm(vec2 p){
+    float v=0.,a=.5;
+    mat2 rot=mat2(.8,.6,-.6,.8);
+    for(int i=0;i<7;i++){v+=a*noise(p);p=rot*p*2.1;a*=.5;}
+    return v;
+  }
+
+  // Volumetric light ray
+  float godRay(vec2 uv,vec2 src,float angle,float len){
+    vec2 d=vec2(cos(angle),sin(angle));
+    float proj=dot(uv-src,d);
+    float perp=length((uv-src)-d*proj);
+    float inBeam=smoothstep(len,0.,proj)*step(0.,proj);
+    float width=smoothstep(0.06,0.0,perp)*smoothstep(-0.01,0.03,proj);
+    return inBeam*width*0.6;
+  }
+
+  void main(){
+    vec2 uv=gl_FragCoord.xy/R;
+    vec2 st=(gl_FragCoord.xy/R.y)*2.-vec2(R.x/R.y,1.);
+    vec2 mouse=M/R*2.-1.;mouse.x*=R.x/R.y;
+
+    float t=T*.12;
+
+    // ── FLOW FIELD BACKGROUND ──
+    vec2 q=vec2(fbm(st+t),fbm(st+vec2(1.7,9.2)));
+    vec2 r=vec2(fbm(st+4.*q+vec2(1.7,9.2)+t*.8),fbm(st+4.*q+vec2(8.3,2.8)+t*.7));
+    float f=fbm(st+4.*r);
+
+    // Dark base with subtle color
+    vec3 col=vec3(0.012,0.006,0.03);
+    col+=vec3(0.04,0.02,0.0)*f*f;
+    col+=vec3(0.0,0.02,0.04)*r.x;
+
+    // ── GRID ──
+    vec2 gid=fract(uv*vec2(36.,20.))*2.-1.;
+    float gx=smoothstep(0.97,1.,abs(gid.x));
+    float gy=smoothstep(0.97,1.,abs(gid.y));
+    float grid=max(gx,gy);
+    float gridBright=0.04+0.04*fbm(uv*4.+t*.3);
+    col+=grid*vec3(0.15,0.1,0.0)*gridBright;
+
+    // GRID DOTS at intersections
+    vec2 gd=fract(uv*vec2(36.,20.));
+    float dot_=smoothstep(0.08,0.,length(gd-.5)*2.);
+    col+=dot_*vec3(0.3,0.2,0.0)*0.15;
+
+    // ── GOD RAYS ──
+    vec2 sun=vec2(0.5,1.1);
+    for(int i=0;i<6;i++){
+      float fi=float(i);
+      float ang=-1.5+fi*.18+sin(T*.04+fi)*.05;
+      float len=0.8+fi*.05;
+      float ray=godRay(uv,sun,ang,len);
+      float flicker=0.6+0.4*sin(T*.7+fi*2.3);
+      col+=ray*vec3(0.15,0.08,0.0)*flicker;
+    }
+
+    // ── MOUSE INTERACTION ──
+    float md=length(st-mouse);
+    // Ripple
+    float ripple=sin(md*20.-T*4.)*exp(-md*3.5)*.12;
+    col+=ripple*vec3(0.1,0.04,0.0);
+    // Glow
+    col+=exp(-md*4.)*vec3(0.12,0.08,0.0);
+
+    // ── BOTTOM HORIZON GLOW ──
+    float hor=1.-smoothstep(0.0,0.35,uv.y);
+    col+=hor*vec3(0.08,0.03,0.0)*0.8;
+    // Scanline at horizon
+    float hline=exp(-abs(uv.y-.02)*80.)*.3;
+    col+=hline*vec3(0.6,0.4,0.0);
+
+    // ── VIGNETTE ──
+    float vig=1.-smoothstep(0.3,1.3,length(st*vec2(.85,1.)));
+    col*=vig;
+
+    col=pow(max(col,vec3(0.)),vec3(0.88));
+    gl_FragColor=vec4(col,1.);
+  }`;
+
+  const prog=mkProg(gl,vs,fs);
+  gl.useProgram(prog);
+  fullQuad(gl,prog);
+  const uT=gl.getUniformLocation(prog,'T');
+  const uR=gl.getUniformLocation(prog,'R');
+  const uM=gl.getUniformLocation(prog,'M');
+
+  let smx=window.innerWidth/2,smy=window.innerHeight/2;
+  document.addEventListener('mousemove',e=>{smx=e.clientX;smy=e.clientY;});
+
+  (function frame(t){
+    gl.uniform1f(uT,t*.001);
+    gl.uniform2f(uR,canvas.width,canvas.height);
+    gl.uniform2f(uM,smx,canvas.height-smy);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    requestAnimationFrame(frame);
+  })(0);
+})();
+
+// ═══════════════════════════════════════════════════
+// CANVAS 2 — GPU PARTICLES
+// ═══════════════════════════════════════════════════
+(function initParticles(){
+  const canvas=document.getElementById('canvas-particles');
+  const gl=mkGL(canvas);
+  if(!gl)return;
+
+  function resize(){
+    canvas.width=window.innerWidth;canvas.height=window.innerHeight;
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+  resize();window.addEventListener('resize',resize);
+
+  const N=8000;
+  const data=new Float32Array(N*4);
+  for(let i=0;i<N;i++){
+    data[i*4+0]=Math.random()*2-1;   // x
+    data[i*4+1]=Math.random()*2-1;   // y
+    data[i*4+2]=Math.random()*6.283; // phase
+    data[i*4+3]=0.2+Math.random()*.8;// speed
+  }
+
+  const vs=`
+  precision mediump float;
+  attribute vec4 a_data;
+  uniform float T;
+  uniform vec2 R;
+  uniform vec2 M;
+
+  float hash(float p){return fract(sin(p)*43758.54);}
+  float noise2(vec2 p){
+    return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);
+  }
+
+  void main(){
+    float x=a_data.x, y=a_data.y;
+    float phase=a_data.z, spd=a_data.w;
+
+    // curl-noise-like drift
+    float t=T*spd*.018+phase;
+    float nx=sin(t+y*2.3)*0.18+cos(t*.7+x*1.9)*0.12;
+    float ny=cos(t+x*2.1)*0.18+sin(t*.8+y*2.2)*0.12;
+
+    // wrap around edges
+    vec2 pos=vec2(mod(x+nx+1.,2.)-1., mod(y+ny+1.,2.)-1.);
+
+    // Mouse attraction
+    vec2 mouse=M/R*2.-1.;mouse.x*=R.x/R.y;
+    vec2 toM=mouse-vec2(pos.x*(R.x/R.y),pos.y);
+    float dist=length(toM);
+    pos+=normalize(toM)*smoothstep(0.8,0.,dist)*0.08;
+
+    pos.x/=R.x/R.y;
+    gl_Position=vec4(pos,0.,1.);
+    float size=1.5+1.5*spd;
+    gl_PointSize=size*(1.+0.5*smoothstep(0.3,0.,dist));
+  }`;
+
+  const fs=`
+  precision mediump float;
+  uniform float T;
+  void main(){
+    vec2 c=gl_PointCoord-.5;
+    float r=length(c)*2.;
+    if(r>1.)discard;
+    float alpha=(1.-r)*(1.-r)*.7;
+    // Color between yellow and cyan based on position
+    vec3 col=mix(vec3(1.,.84,.04),vec3(0.,.96,.89),fract(gl_FragCoord.x*.003+T*.1));
+    gl_FragColor=vec4(col,alpha*.5);
+  }`;
+
+  const prog=mkProg(gl,vs,fs);
+  gl.useProgram(prog);
+
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  const aData=gl.getAttribLocation(prog,'a_data');
+  gl.enableVertexAttribArray(aData);
+  gl.vertexAttribPointer(aData,4,gl.FLOAT,false,0,0);
+
+  const uT=gl.getUniformLocation(prog,'T');
+  const uR=gl.getUniformLocation(prog,'R');
+  const uM=gl.getUniformLocation(prog,'M');
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+
+  let smx=window.innerWidth/2,smy=window.innerHeight/2;
+  document.addEventListener('mousemove',e=>{smx=e.clientX;smy=e.clientY;});
+
+  (function frame(t){
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(uT,t*.001);
+    gl.uniform2f(uR,canvas.width,canvas.height);
+    gl.uniform2f(uM,smx,canvas.height-smy);
+    gl.drawArrays(gl.POINTS,0,N);
+    requestAnimationFrame(frame);
+  })(0);
+})();
+
+// ═══════════════════════════════════════════════════
+// CANVAS 3 — BLOOM PASS (ping-pong blur)
+// ═══════════════════════════════════════════════════
+(function initBloom(){
+  const canvas=document.getElementById('canvas-bloom');
+  const gl=mkGL(canvas);
+  if(!gl)return;
+
+  function resize(){
+    canvas.width=Math.floor(window.innerWidth*.5);
+    canvas.height=Math.floor(window.innerHeight*.5);
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+  resize();window.addEventListener('resize',resize);
+
+  const vs=`attribute vec2 a_pos;varying vec2 v_uv;void main(){v_uv=a_pos*.5+.5;gl_Position=vec4(a_pos,0,1);}`;
+
+  // Bright extraction + radial glow
+  const fsBloom=`
+  precision mediump float;
+  uniform float T;
+  uniform vec2 R;
+  uniform vec2 M;
+  varying vec2 v_uv;
+
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+  float noise(vec2 p){
+    vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);
+  }
+
+  vec3 radialBlur(vec2 uv,vec2 center,float str,float samples){
+    vec3 col=vec3(0.);
+    vec2 dir=(uv-center)*str/samples;
+    for(float i=0.;i<16.;i++){
+      if(i>=samples)break;
+      float t=i/samples;
+      vec2 s=uv-dir*i;
+      // Sample bright points (stars/particles simulation)
+      float bright=noise(s*80.+T*.3);
+      bright=pow(max(bright-.82,0.)/.18,2.);
+      vec3 starCol=mix(vec3(1.,.84,.04),vec3(0.,.96,.89),noise(s*30.));
+      col+=starCol*bright*(1.-t);
+    }
+    return col/samples*2.;
+  }
+
+  void main(){
+    vec2 uv=v_uv;
+    vec2 mouse=M/R;
+    vec2 center=vec2(.5,.5);
+
+    // Radial god-ray bloom from top
+    vec3 col=radialBlur(uv,vec2(.5,1.1),0.15,16.);
+
+    // Mouse bloom
+    float md=length(uv-mouse);
+    col+=exp(-md*8.)*vec3(0.5,0.35,0.)*.4;
+
+    // Lens flare streak
+    float lx=uv.x-.5;
+    float streak=exp(-abs(lx)*40.+abs(uv.y-.5)*20.)*.06;
+    col+=streak*vec3(0.8,0.6,0.);
+
+    // Atmospheric haze at bottom
+    float haze=exp(-(uv.y-.0)*6.)*.15;
+    col+=haze*vec3(0.6,0.4,0.);
+
+    // Bright noise sparkles
+    float spark=noise(uv*120.+T*.8);
+    spark=pow(max(spark-.9,0.)/.1,3.);
+    col+=spark*vec3(.8,.6,0.)*.6;
+
+    gl_FragColor=vec4(col,1.);
+  }`;
+
+  const prog=mkProg(gl,vs,fsBloom);
+  gl.useProgram(prog);
+  fullQuad(gl,prog);
+
+  const uT=gl.getUniformLocation(prog,'T');
+  const uR=gl.getUniformLocation(prog,'R');
+  const uM=gl.getUniformLocation(prog,'M');
+
+  let smx=window.innerWidth/2,smy=window.innerHeight/2;
+  document.addEventListener('mousemove',e=>{smx=e.clientX;smy=e.clientY;});
+
+  (function frame(t){
+    gl.uniform1f(uT,t*.001);
+    gl.uniform2f(uR,canvas.width,canvas.height);
+    gl.uniform2f(uM,smx,canvas.height-smy);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    requestAnimationFrame(frame);
+  })(0);
+})();
+</script>
+</body>
+</html>
+
+<script>
+// ═══════════════════════════════════════════════════
+// GITHUB API STATS
+// ═══════════════════════════════════════════════════
+async function loadGitHub(){
+  const user='touchik';
+  function animCount(el,target,suffix){
+    if(!el)return;
+    suffix=suffix||'';
+    const dur=1400,start=performance.now();
+    function step(now){
+      const p=Math.min((now-start)/dur,1);
+      const ease=1-Math.pow(1-p,3);
+      el.textContent=Math.round(target*ease)+(suffix);
+      if(p<1)requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  try{
+    const r=await fetch('https://api.github.com/users/'+user);
+    const d=await r.json();
+    animCount(document.getElementById('gh-repos'),d.public_repos||0,'');
+    animCount(document.getElementById('gh-followers'),d.followers||0,'');
+    const r2=await fetch('https://api.github.com/users/'+user+'/repos?per_page=100');
+    const repos=await r2.json();
+    if(Array.isArray(repos)){
+      const stars=repos.reduce(function(a,b){return a+(b.stargazers_count||0);},0);
+      animCount(document.getElementById('gh-stars'),stars,'');
+    }
+    const r3=await fetch('https://api.github.com/users/'+user+'/events/public?per_page=100');
+    const evs=await r3.json();
+    if(Array.isArray(evs)){
+      const pushes=evs.filter(function(e){return e.type==='PushEvent';}).reduce(function(a,b){return a+((b.payload&&b.payload.commits)?b.payload.commits.length:1);},0);
+      animCount(document.getElementById('gh-commits'),pushes,'+');
+    }
+  }catch(e){
+    ['gh-repos','gh-commits','gh-stars','gh-followers'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el)el.textContent='—';
+    });
+  }
+}
+loadGitHub();
+
+// ═══════════════════════════════════════════════════
+// TERMINAL
+// ═══════════════════════════════════════════════════
+var COMMANDS={
+  'whoami':'<span class="hi-y">vsenikizanyati</span>\n  role    : <span class="hi-c">software engineer</span>\n  age     : <span class="hi-g">&lt; 18</span>\n  location: <span class="hi-p">online</span>',
+  'ls projects/':'<span class="hi-y">classified/</span>    <span class="hi-c">classified/</span>    <span class="hi-p">classified/</span>\n  <span style="color:rgba(255,255,255,.2)">// проекты засекречены. проверь github.</span>',
+  'ls':'<span class="hi-c">python/</span>   <span class="hi-y">nodejs/</span>   <span class="hi-p">javascript/</span>   <span style="color:#a78bfa">cpp/</span>\n  <span class="hi-g">bots/</span>     <span class="hi-c">api/</span>      <span class="hi-y">automation/</span>   <span class="hi-p">systems/</span>',
+  'cat skills.txt':'languages : <span class="hi-y">Python</span> · <span class="hi-c">Node.js</span> · <span class="hi-p">JavaScript</span> · <span style="color:#a78bfa">C++</span>\n  focus     : <span class="hi-g">bots · automation · backend · systems</span>\n  tools     : <span class="hi-c">git · linux · asyncio · express · aiogram</span>',
+  'cat contact.txt':'github : <span class="hi-y">github.com/touchik</span>\n  email  : <span class="hi-c">fmsg4341@gmail.com</span>',
+  'git log --oneline':'<span class="hi-g">a1b2c3f</span> <span class="hi-c">feat: автоматизация процессов</span>\n  <span class="hi-g">d4e5f6a</span> <span class="hi-y">fix: оптимизация под нагрузку</span>\n  <span class="hi-g">7b8c9d0</span> <span class="hi-p">refactor: переписал с нуля</span>\n  <span class="hi-g">1e2f3a4</span> <span style="color:rgba(255,255,255,.3)">initial commit</span>',
+  'uname -a':'Linux <span class="hi-y">vsenikizanyati</span> 6.1.0 #1 SMP <span class="hi-c">x86_64</span> GNU/Linux',
+  'help':'доступные команды:\n  <span class="hi-y">whoami</span>           — кто я\n  <span class="hi-c">ls</span>               — стек\n  <span class="hi-p">ls projects/</span>     — проекты\n  <span class="hi-g">cat skills.txt</span>   — навыки\n  <span class="hi-y">cat contact.txt</span>  — контакты\n  <span class="hi-c">git log --oneline</span>— история\n  <span class="hi-p">uname -a</span>         — система\n  <span style="color:rgba(255,255,255,.2)">clear</span>            — очистить'
+};
+
+var trigger=document.getElementById('term-trigger');
+var termBody=document.getElementById('term-body');
+var termOut=document.getElementById('term-output');
+var termInput=document.getElementById('term-input');
+var termOpen=false,termHistory=[],termHistIdx=-1;
+
+if(trigger){
+  trigger.addEventListener('click',function(){
+    termOpen=!termOpen;
+    termBody.classList.toggle('open',termOpen);
+    var hint=document.querySelector('.term-hint');
+    if(hint)hint.textContent=termOpen?'// нажми чтобы закрыть':'// нажми чтобы открыть';
+    if(termOpen){
+      setTimeout(function(){termInput.focus();},520);
+      if(!termOut.children.length)runCmd('help');
+    }
+  });
+}
+
+function addLine(cmd,outHtml){
+  var wrap=document.createElement('div');
+  wrap.style.marginBottom='4px';
+  if(cmd!==null){
+    var l=document.createElement('div');
+    l.className='term-line';
+    l.innerHTML='<span class="term-prompt">❯</span><span class="term-cmd"> '+cmd+'</span>';
+    wrap.appendChild(l);
+    setTimeout(function(){l.classList.add('visible');},30);
+  }
+  if(outHtml){
+    var o=document.createElement('div');
+    o.className='term-line term-out visible';
+    o.innerHTML=outHtml;
+    wrap.appendChild(o);
+  }
+  termOut.appendChild(wrap);
+  termBody.scrollTop=termBody.scrollHeight;
+}
+
+function triggerHack(){
+  var overlay=document.getElementById('hack-overlay');
+  var hackCanvas=document.getElementById('hack-canvas');
+  var hackText=document.getElementById('hack-text');
+  overlay.classList.add('active');
+  hackText.innerHTML='';
+
+  // Matrix rain on hack canvas
+  var hgl=hackCanvas.getContext('2d');
+  hackCanvas.width=window.innerWidth;hackCanvas.height=window.innerHeight;
+  var cols=Math.floor(hackCanvas.width/14);
+  var drops=Array(cols).fill(0).map(function(){return Math.random()*hackCanvas.height/14|0;});
+  var chars='アイウエオカキクケコ01アBCDEF0123456789АБВГД></?!#@$%^&*()'.split('');
+  var matrixInt=setInterval(function(){
+    hgl.fillStyle='rgba(0,0,0,0.05)';
+    hgl.fillRect(0,0,hackCanvas.width,hackCanvas.height);
+    hgl.font='13px monospace';
+    drops.forEach(function(y,i){
+      var ch=chars[Math.random()*chars.length|0];
+      var bright=Math.random()>.95;
+      hgl.fillStyle=bright?'#fff':'#00ff41';
+      hgl.fillText(ch,i*14,y*14);
+      if(y*14>hackCanvas.height&&Math.random()>.975)drops[i]=0;
+      drops[i]++;
+    });
+  },33);
+
+  // Typed lines
+  var lines=[
+    {t:'[SYS] Initializing breach protocol...', cls:''},
+    {t:'[NET] Bypassing firewall... ████████ 100%', cls:''},
+    {t:'[ACC] root@vsenikizanyati:~# sudo rm -rf /', cls:'yellow'},
+    {t:'[ERR] Permission denied... just kidding.', cls:'red'},
+    {t:'[INF] All your base are belong to us.', cls:''},
+    {t:'[SYS] Системы под контролем. Добро пожаловать.', cls:'yellow'},
+  ];
+  lines.forEach(function(l,i){
+    setTimeout(function(){
+      var el=document.createElement('div');
+      el.className='hack-line'+(l.cls?' '+l.cls:'');
+      el.textContent=l.t;
+      hackText.appendChild(el);
+      requestAnimationFrame(function(){el.classList.add('show');});
+    },i*420);
+  });
+
+  setTimeout(function(){
+    clearInterval(matrixInt);
+    overlay.classList.remove('active');
+    hgl.clearRect(0,0,hackCanvas.width,hackCanvas.height);
+  },3800);
+}
+
+function runCmd(cmd){
+  var c=cmd.trim().toLowerCase();
+  if(c==='clear'){termOut.innerHTML='';return;}
+  // EASTER EGGS
+  if(c==='sudo rm -rf /'||c==='hack'||c==='rm -rf /'||c==='exploit'){
+    addLine(cmd,'<span class="hi-p">Initiating breach sequence...</span>');
+    termHistory.unshift(cmd);termHistIdx=-1;
+    setTimeout(triggerHack,300);
+    return;
+  }
+  var out=COMMANDS[c]||'<span style="color:var(--p)">команда не найдена: '+cmd+'</span>  <span style="color:rgba(255,255,255,.2)">// введи help</span>';
+  addLine(cmd,out);
+  termHistory.unshift(cmd);termHistIdx=-1;
+}
+
+if(termInput){
+  var ghost=document.getElementById('term-ghost');
+
+  function updateGhost(){
+    var v=termInput.value;
+    if(!v){ghost.innerHTML='';return;}
+    var match=Object.keys(COMMANDS).find(function(k){return k.startsWith(v)&&k!==v;});
+    if(match){
+      ghost.innerHTML=
+        '<span class="ghost-typed">'+v+'</span>'+
+        '<span class="ghost-hint">'+match.slice(v.length)+'</span>';
+    } else {
+      ghost.innerHTML='';
+    }
+  }
+
+  termInput.addEventListener('input',function(){
+    updateGhost();
+  });
+
+  termInput.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){
+      var v=termInput.value.trim();
+      if(v){runCmd(v);termInput.value='';ghost.innerHTML='';}
+    }else if(e.key==='ArrowRight'||e.key==='Tab'){
+      var v=termInput.value;
+      var match=Object.keys(COMMANDS).find(function(k){return k.startsWith(v)&&k!==v;});
+      if(match){
+        e.preventDefault();
+        termInput.value=match;
+        ghost.innerHTML='';
+      }
+    }else if(e.key==='ArrowUp'){
+      e.preventDefault();
+      if(termHistIdx<termHistory.length-1){termHistIdx++;termInput.value=termHistory[termHistIdx]||'';updateGhost();}
+    }else if(e.key==='ArrowDown'){
+      e.preventDefault();
+      if(termHistIdx>0){termHistIdx--;termInput.value=termHistory[termHistIdx]||'';}
+      else{termHistIdx=-1;termInput.value='';}
+      updateGhost();
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// SYNTHWAVE AMBIENT — Web Audio API (no external files)
+// ═══════════════════════════════════════════════════
+var audioCtx=null,masterGain=null,soundActive=false;
+var audioNodes=[];
+
+function createSynthwave(){
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain();
+  masterGain.gain.setValueAtTime(0,audioCtx.currentTime);
+  masterGain.gain.linearRampToValueAtTime(0.18,audioCtx.currentTime+2);
+  masterGain.connect(audioCtx.destination);
+
+  // ── Reverb via convolver ──
+  var rev=audioCtx.createConvolver();
+  var len=audioCtx.sampleRate*3;
+  var buf=audioCtx.createBuffer(2,len,audioCtx.sampleRate);
+  for(var ch=0;ch<2;ch++){
+    var d=buf.getChannelData(ch);
+    for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);
+  }
+  rev.buffer=buf;
+  var revGain=audioCtx.createGain();revGain.gain.value=0.35;
+  rev.connect(revGain);revGain.connect(masterGain);
+
+  // ── Delay for space ──
+  var delay=audioCtx.createDelay(1.0);
+  delay.delayTime.value=0.375;
+  var delFb=audioCtx.createGain();delFb.gain.value=0.4;
+  var delOut=audioCtx.createGain();delOut.gain.value=0.25;
+  delay.connect(delFb);delFb.connect(delay);
+  delay.connect(delOut);delOut.connect(masterGain);
+
+  function addDry(node){node.connect(masterGain);node.connect(rev);node.connect(delay);}
+
+  // ── Bass drone (sub oscillator) ──
+  var bass=audioCtx.createOscillator();
+  bass.type='sawtooth';bass.frequency.value=55;
+  var bassFilter=audioCtx.createBiquadFilter();
+  bassFilter.type='lowpass';bassFilter.frequency.value=120;bassFilter.Q.value=2;
+  var bassGain=audioCtx.createGain();bassGain.gain.value=0.4;
+  bass.connect(bassFilter);bassFilter.connect(bassGain);bassGain.connect(masterGain);
+  bass.start();audioNodes.push(bass);
+
+  // ── Pad chords ──
+  var padNotes=[220,277.18,329.63,440];
+  padNotes.forEach(function(freq,i){
+    var osc=audioCtx.createOscillator();
+    osc.type='sawtooth';osc.frequency.value=freq;
+    var detune=audioCtx.createOscillator();
+    detune.type='sawtooth';detune.frequency.value=freq*1.007;
+    var padFilter=audioCtx.createBiquadFilter();
+    padFilter.type='lowpass';padFilter.frequency.value=900;padFilter.Q.value=1.5;
+    var padGain=audioCtx.createGain();padGain.gain.value=0.055;
+    osc.connect(padFilter);detune.connect(padFilter);
+    padFilter.connect(padGain);addDry(padGain);
+    osc.start();detune.start();
+    audioNodes.push(osc,detune);
+  });
+
+  // ── Arpeggio melody ──
+  var arpSeq=[440,493.88,392,523.25,329.63,440,369.99,493.88];
+  var arpStep=0;
+  function playArp(){
+    if(!soundActive)return;
+    var osc=audioCtx.createOscillator();
+    osc.type='square';osc.frequency.value=arpSeq[arpStep%arpSeq.length];
+    var env=audioCtx.createGain();
+    var now=audioCtx.currentTime;
+    env.gain.setValueAtTime(0,now);
+    env.gain.linearRampToValueAtTime(0.06,now+0.01);
+    env.gain.exponentialRampToValueAtTime(0.001,now+0.28);
+    osc.connect(env);addDry(env);
+    osc.start(now);osc.stop(now+0.3);
+    arpStep++;
+    audioNodes.push(osc);
+    setTimeout(playArp,360+Math.random()*80);
+  }
+  setTimeout(playArp,800);
+
+  // ── Hi-hat pulse ──
+  function playHat(){
+    if(!soundActive)return;
+    var buf2=audioCtx.createBuffer(1,audioCtx.sampleRate*0.05,audioCtx.sampleRate);
+    var d=buf2.getChannelData(0);
+    for(var i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+    var src=audioCtx.createBufferSource();src.buffer=buf2;
+    var hpf=audioCtx.createBiquadFilter();hpf.type='highpass';hpf.frequency.value=8000;
+    var hg=audioCtx.createGain();hg.gain.value=0.08;
+    src.connect(hpf);hpf.connect(hg);hg.connect(masterGain);
+    src.start();
+    setTimeout(playHat,480+Math.random()*120);
+  }
+  setTimeout(playHat,1200);
+}
+
+function stopSynthwave(){
+  if(!audioCtx)return;
+  masterGain.gain.linearRampToValueAtTime(0,audioCtx.currentTime+1.5);
+  setTimeout(function(){
+    audioNodes.forEach(function(n){try{n.stop();}catch(e){}});
+    audioNodes=[];
+    audioCtx.close();audioCtx=null;masterGain=null;
+  },1600);
+}
+
+var soundBtn=document.getElementById('sound-btn');
+var soundIconOff=document.getElementById('sound-icon-off');
+var soundIconOn=document.getElementById('sound-icon-on');
+var soundLabel=document.getElementById('sound-label');
+
+if(soundBtn){
+  soundBtn.addEventListener('click',function(){
+    soundActive=!soundActive;
+    soundBtn.classList.toggle('active',soundActive);
+    soundIconOff.style.display=soundActive?'none':'block';
+    soundIconOn.style.display=soundActive?'block':'none';
+    soundLabel.textContent=soundActive?'MUTE':'SOUND';
+    if(soundActive)createSynthwave();
+    else stopSynthwave();
+  });
+}
+</script>
+</body></html>
